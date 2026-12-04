@@ -1,0 +1,44 @@
+# ClaimEscrow V3.1 — Auditable Soroban Smart Contract
+
+Source code for NunaLabs' **ClaimEscrow V3.1** Soroban smart contract powering
+1-to-1 Claim Links and 1-to-1,000 Community Drops inside **AstroWallet**.
+
+> **License:** Governed by [`LICENSE-CONTRACTS`](../../LICENSE-CONTRACTS)
+> (NunaLabs Source-Available Audit & Verification License v1.0; automatically
+> converts to Apache-2.0 on December 4, 2030). Full rights are granted to
+> inspect, compile, test, fuzz, and verify on-chain bytecode.
+
+## Live Verified Deployments
+
+| Network | Contract ID | WASM SHA-256 |
+| :--- | :--- | :--- |
+| **Stellar Mainnet** | `CBL4KL64L55LZPRZJIZP6RWUBNOZ7NN2MJ2XCUYP6AGQFAIVXGIEY6KD` | `b0b86ae65bbbf29133d30e8e747fecc3a10b50d358e94db3e09fbfd3b56e6901` |
+| **Stellar Testnet** | `CBYPFD2NTNQC6YR47YDG26AUJAP53TFI5TICBM2RVB47XY6NMAG44HKU` | *(verified testnet release)* |
+
+## Security Highlights
+
+- **Non-Custodial Escrow:** Funds are locked strictly in contract storage with
+  strict `require_auth()` checks and reentrancy guards.
+- **Ed25519 Recipient-Bound Claims:** Prevents front-running of claim links on
+  public mempools / ledgers.
+- **48-Hour Upgrade Timelock:** Contract upgrades require an explicit timelock
+  delay (or permanent lock) governed by the guardian key.
+- **Conservative Persistent TTL Management:** Uses a conservative 3s/ledger
+  lower bound to protect active escrows against Protocol 23 archival.
+- **Permissionless Post-Expiry Refunds:** Expired claims can always be refunded
+  back to the creator without relying on any NunaLabs server.
+
+## Run Unit Tests Locally
+
+```bash
+cd contracts/claim-escrow
+cargo test
+```
+
+## Build Optimized WASM
+
+```bash
+cd contracts/claim-escrow
+stellar contract build
+shasum -a 256 target/wasm32v1-none/release/astrowallet_claim_escrow.wasm
+```

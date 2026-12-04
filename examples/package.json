@@ -1,0 +1,16 @@
+{
+  "name": "astro-developers-examples",
+  "private": true,
+  "type": "module",
+  "description": "Runnable TypeScript examples verified against live @astrowallet/connect and @astrowallet/security-shield npm packages.",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@astrowallet/connect": "^1.0.0",
+    "@astrowallet/security-shield": "^1.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,18 @@
+MIT License — Documentation & Integration Examples
+
+Copyright (c) 2026 NunaLabs
+
+Permission is granted, free of charge, to any person obtaining a copy of the
+documentation files and example scripts in `docs/` and `examples/` of this
+repository to use, copy, modify, merge, publish, distribute, sublicense, and
+sell copies of those example materials, provided that the copyright notice
+above and this permission notice appear in all copies.
+
+THE MATERIALS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE, AND NONINFRINGEMENT.
+
+Scope Note:
+- Smart contracts under `contracts/` are governed exclusively by
+  `LICENSE-CONTRACTS` (Source-Available Audit License), not this notice.
+- Trademarks and brand identity are governed by `TRADEMARK.md`.

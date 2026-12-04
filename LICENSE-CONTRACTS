@@ -1,0 +1,33 @@
+NunaLabs Source-Available Audit & Verification License (v1.0)
+Applies to: contracts/**
+
+Copyright (c) 2026 NunaLabs. All Rights Reserved.
+
+1. Purpose
+   NunaLabs publishes the on-chain Soroban smart contract source code under
+   `contracts/` so users, independent security researchers, Stellar ecosystem
+   reviewers, and auditors can inspect, compile, test, and cryptographically
+   verify that deployed on-chain WASM bytecode matches this source code.
+
+2. Permitted Audit, Verification, and Non-Production Uses
+   You are granted a non-exclusive, worldwide, royalty-free right to:
+   - Read, inspect, and review the contract source code.
+   - Compile the contracts locally and run automated tests or fuzzers to
+     reproduce and verify on-chain WASM SHA-256 hashes.
+   - Deploy copies strictly on local sandboxes, Futurenet, or Stellar Testnet
+     for security research, integration testing, or academic evaluation.
+   - Publish security audit reports, formal proofs, or vulnerability analyses.
+
+3. Reserved Production & Commercial Rights
+   Until December 4, 2030 ("Conversion Date"), you may NOT deploy, fork, host,
+   or operate modified or unmodified versions of these contracts on Stellar
+   Mainnet (or any production network) for commercial or competing products
+   without prior written authorization from NunaLabs.
+
+4. Automatic Open-Source Conversion
+   On December 4, 2030, the source code in this version automatically becomes
+   available under the Apache License, Version 2.0.
+
+5. No Warranty & Trademarks
+   Provided "AS IS" without warranty of any kind. No trademark rights are
+   granted; see TRADEMARK.md.

@@ -1,0 +1,48 @@
+name: CI Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  examples-typecheck:
+    name: Typecheck TypeScript SDK Examples
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate MCP config JSON
+        run: node -e "JSON.parse(require('node:fs').readFileSync('examples/mcp-config.json', 'utf8')); console.log('mcp-config.json valid');"
+
+      - name: Install live npm SDK packages and typecheck examples
+        working-directory: examples
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+
+  contract-tests:
+    name: Soroban ClaimEscrow V3.1 Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run ClaimEscrow unit tests
+        working-directory: contracts/claim-escrow
+        run: cargo test --locked
