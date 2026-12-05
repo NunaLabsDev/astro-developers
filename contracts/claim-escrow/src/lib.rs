@@ -1,12 +1,12 @@
 #![no_std]
-#![allow(clippy::too_many_arguments)]
+#![allow(clippy::too_many_arguments, deprecated)]
 
 use soroban_sdk::{
     contract, contracterror, contractimpl, contractmeta, contracttype, panic_with_error,
     symbol_short, token, xdr::ToXdr, Address, Bytes, BytesN, Env, Vec,
 };
 
-contractmeta!(key = "binver", val = "3.1.0");
+contractmeta!(key = "binver", val = "3.1.1");
 contractmeta!(key = "name", val = "astrowallet-claim-escrow");
 
 // Conservative 3s/ledger lower bound prevents premature archival if ledger close times speed up.
@@ -234,12 +234,17 @@ fn decrease_escrowed_balance(env: &Env, token: &Address, amount: i128) {
         Some(v) => v,
         None => panic_with_error!(env, ClaimError::Overflow),
     };
-    env.storage().persistent().set(&key, &next);
-    env.storage().persistent().extend_ttl(
-        &key,
-        ESCROWED_BALANCE_TTL_THRESHOLD,
-        CLAIM_TTL_MAX_LEDGERS,
-    );
+    if next == 0 {
+        // Reclaim persistent storage entry instead of paying 60-day rent on a zero balance.
+        env.storage().persistent().remove(&key);
+    } else {
+        env.storage().persistent().set(&key, &next);
+        env.storage().persistent().extend_ttl(
+            &key,
+            ESCROWED_BALANCE_TTL_THRESHOLD,
+            CLAIM_TTL_MAX_LEDGERS,
+        );
+    }
 }
 
 fn write_terminal_deposit(env: &Env, key: &DataKey, deposit: &ClaimDeposit) {
@@ -553,7 +558,7 @@ impl ClaimEscrowContract {
     /// Step 1 of 2-step guardian rotation: nominates `new_guardian`.
     pub fn propose_guardian(env: Env, new_guardian: Address) -> Result<(), ClaimError> {
         let guardian = require_guardian(&env)?;
-        if new_guardian == env.current_contract_address() {
+        if new_guardian == env.current_contract_address() || new_guardian == guardian {
             return Err(ClaimError::InvalidAddress);
         }
         env.storage()
@@ -652,6 +657,9 @@ impl ClaimEscrowContract {
         let guardian = require_guardian(&env)?;
         if Self::is_upgrades_locked(env.clone()) {
             return Err(ClaimError::UpgradesLocked);
+        }
+        if env.storage().instance().has(&DataKey::PendingUpgrade) {
+            return Err(ClaimError::AlreadyExists);
         }
         let zero_hash = BytesN::from_array(&env, &[0u8; 32]);
         if new_wasm_hash == zero_hash {
@@ -916,10 +924,18 @@ impl ClaimEscrowContract {
 
         let now = env.ledger().timestamp();
         let mut total_amount: i128 = 0;
-        for item in items.iter() {
+        let len = items.len();
+        for i in 0..len {
+            let item = items.get_unchecked(i);
             validate_deposit_params(&env, item.amount, &item.claim_pubkey, now, item.expires_at)?;
             if has_any_record(&env, &item.claim_id) {
                 return Err(ClaimError::AlreadyExists);
+            }
+            // Fail fast on duplicate claim_ids within the same batch before calling token.transfer.
+            for j in (i + 1)..len {
+                if items.get_unchecked(j).claim_id == item.claim_id {
+                    return Err(ClaimError::AlreadyExists);
+                }
             }
             total_amount = total_amount
                 .checked_add(item.amount)
@@ -1271,9 +1287,13 @@ impl ClaimEscrowContract {
             decrease_escrowed_balance(&env, &drop.token, drop.amount_per_claim);
             write_terminal_drop(&env, &key, &drop);
         } else {
-            env.storage()
-                .persistent()
-                .extend_ttl(&receipt_key, ttl_ledgers / 2, ttl_ledgers);
+            // Match EscrowedBalance max TTL so subsequent extend_drop_expiry calls do not push
+            // active claimer receipts into archival before the drop completes.
+            env.storage().persistent().extend_ttl(
+                &receipt_key,
+                ESCROWED_BALANCE_TTL_THRESHOLD,
+                CLAIM_TTL_MAX_LEDGERS,
+            );
             decrease_escrowed_balance(&env, &drop.token, drop.amount_per_claim);
             env.storage().persistent().set(&key, &drop);
             env.storage()
@@ -2801,5 +2821,71 @@ mod test {
         let stored = client.get_drop(&drop_id).expect("drop must exist");
         assert_eq!(stored.claimed_count, 2);
         assert_eq!(stored.status, ClaimStatus::Refunded);
+    }
+
+    #[test]
+    fn test_v311_audit_hardening_invariants() {
+        use soroban_sdk::testutils::storage::Persistent as _;
+        let env = Env::default();
+        env.mock_all_auths();
+        env.ledger().with_mut(|li| {
+            li.timestamp = 1_000;
+            li.max_entry_ttl = 3_110_400;
+        });
+
+        let admin = Address::generate(&env);
+        let guardian = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let r1 = Address::generate(&env);
+
+        let token_id = env.register_stellar_asset_contract_v2(admin).address();
+        StellarAssetClient::new(&env, &token_id).mint(&sender, &500);
+
+        let escrow_id = env.register(ClaimEscrowContract, (Some(guardian.clone()),));
+        let client = ClaimEscrowContractClient::new(&env, &escrow_id);
+
+        // 1. propose_guardian rejects nominating the active guardian itself
+        assert_eq!(
+            client.try_propose_guardian(&guardian),
+            Err(Ok(ClaimError::InvalidAddress))
+        );
+
+        // 2. propose_upgrade blocks silent overwrite until cancel_upgrade is called
+        let wasm_a = BytesN::from_array(&env, &[0xAAu8; 32]);
+        let wasm_b = BytesN::from_array(&env, &[0xBBu8; 32]);
+        client.propose_upgrade(&wasm_a);
+        assert_eq!(
+            client.try_propose_upgrade(&wasm_b),
+            Err(Ok(ClaimError::AlreadyExists))
+        );
+        client.cancel_upgrade();
+        client.propose_upgrade(&wasm_b);
+        assert_eq!(client.get_pending_upgrade().unwrap().new_wasm_hash, wasm_b);
+        client.cancel_upgrade();
+
+        // 3. Active DropReceipt gets max TTL (survives extend_drop_expiry)
+        let sk = SigningKey::from_bytes(&[42u8; 32]);
+        let pk = BytesN::from_array(&env, &sk.verifying_key().to_bytes());
+        let drop_id = BytesN::from_array(&env, &[0x55u8; 32]);
+        client.create_drop(&drop_id, &sender, &token_id, &100, &2, &pk, &2_000, &true);
+        let sig1 = sign_claim_for_recipient(&env, &escrow_id, &drop_id, &r1, &sk);
+        client.claim_drop(&drop_id, &r1, &sig1);
+
+        let receipt_ttl = env.as_contract(&escrow_id, || {
+            env.storage()
+                .persistent()
+                .get_ttl(&DataKey::DropReceipt(drop_id.clone(), r1.clone()))
+        });
+        assert_eq!(receipt_ttl, CLAIM_TTL_MAX_LEDGERS);
+
+        // 4. Cancelling remaining slot zeroes EscrowedBalance and removes the persistent key
+        client.cancel_drop(&drop_id);
+        assert_eq!(client.get_escrowed_balance(&token_id), 0);
+        let key_still_present = env.as_contract(&escrow_id, || {
+            env.storage()
+                .persistent()
+                .has(&DataKey::EscrowedBalance(token_id.clone()))
+        });
+        assert!(!key_still_present);
     }
 }

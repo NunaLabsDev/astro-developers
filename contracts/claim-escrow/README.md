@@ -10,10 +10,10 @@ Source code for NunaLabs' **ClaimEscrow V3.1** Soroban smart contract powering
 
 ## Live Verified Deployments
 
-| Network | Contract ID | WASM SHA-256 |
-| :--- | :--- | :--- |
-| **Stellar Mainnet** | `CBL4KL64L55LZPRZJIZP6RWUBNOZ7NN2MJ2XCUYP6AGQFAIVXGIEY6KD` | `b0b86ae65bbbf29133d30e8e747fecc3a10b50d358e94db3e09fbfd3b56e6901` |
-| **Stellar Testnet** | `CBYPFD2NTNQC6YR47YDG26AUJAP53TFI5TICBM2RVB47XY6NMAG44HKU` | *(verified testnet release)* |
+| Network | Contract ID | Active WASM SHA-256 | Pending / Uploaded `v3.1.1` WASM SHA-256 |
+| :--- | :--- | :--- | :--- |
+| **Stellar Mainnet** | `CBL4KL64L55LZPRZJIZP6RWUBNOZ7NN2MJ2XCUYP6AGQFAIVXGIEY6KD` | `b0b86ae65bbbf29133d30e8e747fecc3a10b50d358e94db3e09fbfd3b56e6901` | `f72ce46a70b98335e82d8fc6f6231d4342b21be487f38e52f41578743cf8420c` *(48h timelock → `2026-12-07T18:38:12Z`)* |
+| **Stellar Testnet** | `CBYPFD2NTNQC6YR47YDG26AUJAP53TFI5TICBM2RVB47XY6NMAG44HKU` | `b0b86ae65bbbf29133d30e8e747fecc3a10b50d358e94db3e09fbfd3b56e6901` | `f72ce46a70b98335e82d8fc6f6231d4342b21be487f38e52f41578743cf8420c` *(uploaded)* |
 
 ## Security Highlights
 
@@ -39,6 +39,6 @@ cargo test
 
 ```bash
 cd contracts/claim-escrow
-stellar contract build
+stellar contract build --optimize
 shasum -a 256 target/wasm32v1-none/release/astrowallet_claim_escrow.wasm
 ```
