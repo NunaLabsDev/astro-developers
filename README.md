@@ -46,6 +46,7 @@ Pass header `X-Astro-Network: testnet` on AstroWallet endpoints (or `?net=testne
 | **SEP-0001 `stellar.toml`** | `https://astro-wallet.pages.dev/.well-known/stellar.toml` | `https://astrodex.pages.dev/.well-known/stellar.toml` |
 | **Documentation Portal** | [`https://astro-wallet-docs.pages.dev`](https://astro-wallet-docs.pages.dev) | [`docs/INDEX.md`](docs/INDEX.md) |
 | **Health Check** | `https://astro-wallet.pages.dev/health` | `https://astrodex.pages.dev/health` |
+| **Relay Discovery** | `https://astro-wallet.pages.dev/v1/relay/config` | *(delegates to AstroWallet)* |
 
 ---
 
@@ -66,6 +67,7 @@ Pass header `X-Astro-Network: testnet` on AstroWallet endpoints (or `?net=testne
 - [`docs/INDEX.md`](docs/INDEX.md) — Complete documentation map
 - [`docs/VISION.md`](docs/VISION.md) — Ecosystem architecture, non-custodial guarantees & IP transparency charter
 - [`docs/ASTROCONNECT_V1.md`](docs/ASTROCONNECT_V1.md) — Developer quickstart for `@astrowallet/connect` and `@astrowallet/security-shield`
+- [`docs/GROUP_DROPS_AND_RELAY.md`](docs/GROUP_DROPS_AND_RELAY.md) — Zero-XLM Group Drops, `creator_direct` & independent Community Sponsor Relay v1 (`byo_relay`)
 - [`docs/MCP_AGENTS.md`](docs/MCP_AGENTS.md) — Connecting Claude, Cursor, Antigravity, or custom AI agents via Streamable HTTP `/mcp`
 - [`examples/`](examples/) — Type-checked TypeScript integration examples & ready-to-paste `mcp-config.json`
 - [`contracts/claim-escrow/`](contracts/claim-escrow/) — Auditable Rust/Soroban source code for `ClaimEscrow V3.1`
