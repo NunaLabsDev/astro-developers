@@ -7,7 +7,7 @@ import { createAstroWalletKitModule } from "@astrowallet/connect";
 
 export function createTelegramAstroWalletModule(network: "mainnet" | "testnet" = "mainnet") {
   return createAstroWalletKitModule({
-    apiBaseUrl: "https://astro-wallet.pages.dev",
+    apiBaseUrl: "https://wallet.astronuna.com",
     network,
     networkPassphrase:
       network === "mainnet"

@@ -40,13 +40,13 @@ Pass header `X-Astro-Network: testnet` on AstroWallet endpoints (or `?net=testne
 | Surface | AstroWallet (Pillar 1 — Custody & SSO Hub) | AstroDex (Pillar 3 — DEX Aggregator & Scanner) |
 | :--- | :--- | :--- |
 | **Telegram Mini App** | [`t.me/AstroWalletAppBot/wallet`](https://t.me/AstroWalletAppBot/wallet) | [`t.me/AstroDexBot`](https://t.me/AstroDexBot) |
-| **MCP Server (AI Agents)** | `https://astro-wallet.pages.dev/mcp` | `https://astrodex.pages.dev/mcp` |
-| **OpenAPI 3.1 Spec** | `https://astro-wallet.pages.dev/openapi.json` | `https://astrodex.pages.dev/openapi.json` |
-| **Machine Context (`llms.txt`)** | `https://astro-wallet.pages.dev/llms.txt` | `https://astrodex.pages.dev/llms.txt` |
-| **SEP-0001 `stellar.toml`** | `https://astro-wallet.pages.dev/.well-known/stellar.toml` | `https://astrodex.pages.dev/.well-known/stellar.toml` |
-| **Documentation Portal** | [`https://astro-wallet-docs.pages.dev`](https://astro-wallet-docs.pages.dev) | [`docs/INDEX.md`](docs/INDEX.md) |
-| **Health Check** | `https://astro-wallet.pages.dev/health` | `https://astrodex.pages.dev/health` |
-| **Relay Discovery** | `https://astro-wallet.pages.dev/v1/relay/config` | *(delegates to AstroWallet)* |
+| **MCP Server (AI Agents)** | `https://wallet.astronuna.com/mcp` | `https://dex.astronuna.com/mcp` |
+| **OpenAPI 3.1 Spec** | `https://wallet.astronuna.com/openapi.json` | `https://dex.astronuna.com/openapi.json` |
+| **Machine Context (`llms.txt`)** | `https://wallet.astronuna.com/llms.txt` | `https://dex.astronuna.com/llms.txt` |
+| **SEP-0001 `stellar.toml`** | `https://wallet.astronuna.com/.well-known/stellar.toml` | `https://dex.astronuna.com/.well-known/stellar.toml` |
+| **Documentation Portal** | [`https://docs.astronuna.com`](https://docs.astronuna.com) | [`docs/INDEX.md`](docs/INDEX.md) |
+| **Health Check** | `https://wallet.astronuna.com/health` | `https://dex.astronuna.com/health` |
+| **Relay Discovery** | `https://wallet.astronuna.com/v1/relay/config` | *(delegates to AstroWallet)* |
 
 ---
 

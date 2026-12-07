@@ -2,14 +2,14 @@
   "mcpServers": {
     "astrowallet": {
       "transport": "streamable-http",
-      "url": "https://astro-wallet.pages.dev/mcp",
+      "url": "https://wallet.astronuna.com/mcp",
       "headers": {
         "X-Astro-Network": "mainnet"
       }
     },
     "astrodex": {
       "transport": "streamable-http",
-      "url": "https://astrodex.pages.dev/mcp"
+      "url": "https://dex.astronuna.com/mcp"
     }
   }
 }

@@ -54,7 +54,7 @@ export function buildBootstrapChallengeMessage(input: {
   return `astrowallet-bootstrap:v1:${input.network}:${input.mode}:${input.address}:${input.timestamp}:${input.nonce}`;
 }
 
-export function corsHeaders(allowedOrigin = "https://astro-wallet.pages.dev"): Record<string, string> {
+export function corsHeaders(allowedOrigin = "https://wallet.astronuna.com"): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
     "Access-Control-Allow-Methods": "POST, OPTIONS",

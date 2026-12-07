@@ -14,7 +14,7 @@ export async function loginAndApproveSwap(unsignedSwapXdr: string): Promise<{
   txHash?: string | undefined;
 }> {
   const connect = createAstroConnectClient({
-    apiBaseUrl: "https://astro-wallet.pages.dev",
+    apiBaseUrl: "https://wallet.astronuna.com",
     network: "mainnet", // Use "testnet" for Stellar Testnet
     app: {
       name: "My Stellar Mini App",
