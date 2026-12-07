@@ -17,7 +17,7 @@ AstroConnect v1 is compliant with Telegram Mini App Terms of Service (§7.3–7.
 
 1. Your app calls `POST https://wallet.astronuna.com/v1/connect/requests` (or uses `createAstroConnectClient`) with `action` (`auth` | `sign_message` | `sign_xdr` | `sign_auth_entry`), app metadata (`name`, `botUsername`, `miniAppShortName`), and payload.
 2. AstroWallet returns `{ requestId, sig, resultToken, deepLink, expressWebUrl }`.
-3. Open `deepLink` (`https://t.me/AstroWalletAppBot/wallet?startapp=c-<requestId>-<sig>`) via `Telegram.WebApp.openTelegramLink(deepLink)`.
+3. Open `deepLink` (`https://t.me/AstroNunaWalletBot/wallet?startapp=c-<requestId>-<sig>`) via `Telegram.WebApp.openTelegramLink(deepLink)`.
 4. Inside AstroWallet, the user sees an independent **Scan & Shield** Clear-Sign breakdown (including simulated `balanceDiffs` and CAP-38 LP deposit/withdraw previews) and approves in 1 biometric tap.
 5. AstroWallet returns the user via Telegram Boomerang while your app receives the result via `GET /v1/connect/requests/:requestId` (with header `X-Connect-Token: <resultToken>`).
 6. Verify login proofs offline on your backend using `verifyAstroLoginProof(...)` (zero trust in the client!).

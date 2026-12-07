@@ -4,9 +4,9 @@
 
 ## 1. Active Products
 
-- **Astro Wallet (`@AstroWalletAppBot` · `https://wallet.astronuna.com`):**
+- **Astro Wallet (`@AstroNunaWalletBot` · `https://wallet.astronuna.com`):**
   Exclusive `AstroID` SSO login, on-device SEP-0005 Stellar (`G...`) and TON (`V4R2`/`V5R1`) custody sealed with Argon2id + AES-GCM-256 + device biometrics, Universal Clear-Sign Hub (`@astrowallet/security-shield`), and `ClaimEscrow V3.1` Gift Links & Group Drops.
-- **Astro Dex (`@AstroDexBot` · `https://dex.astronuna.com`):**
+- **Astro Dex (`@AstroNunaDexBot` · `https://dex.astronuna.com`):**
   Non-custodial 5-Way Stellar liquidity aggregator (Classic SDEX orderbooks & CAP-38 native AMM pools + Soroban AMMs), native limit orders, real-time OHLCV indexing, and the "SDEX Reboot + Soroban X-Ray" forensic scanner. Holds **zero** private keys and delegates all signing to Astro Wallet.
 
 ## 2. Why "Open Interfaces + Verifiable Contracts + Private Product"

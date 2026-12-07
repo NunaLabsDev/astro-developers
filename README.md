@@ -40,7 +40,7 @@ Pass header `X-Astro-Network: testnet` on AstroWallet endpoints (or `?net=testne
 | Surface | Astro Wallet (Custody & SSO Hub) | Astro Dex (Trading Terminal & Scanner) |
 | :--- | :--- | :--- |
 | **Public Website** | [`https://astronuna.com`](https://astronuna.com) | [`https://astronuna.com`](https://astronuna.com) |
-| **Telegram Mini App** | [`t.me/AstroWalletAppBot/wallet`](https://t.me/AstroWalletAppBot/wallet) (`https://wallet.astronuna.com`) | [`t.me/AstroDexBot/dex`](https://t.me/AstroDexBot/dex) (`https://dex.astronuna.com`) |
+| **Telegram Mini App** | [`t.me/AstroNunaWalletBot/wallet`](https://t.me/AstroNunaWalletBot/wallet) (`https://wallet.astronuna.com`) | [`t.me/AstroNunaDexBot/dex`](https://t.me/AstroNunaDexBot/dex) (`https://dex.astronuna.com`) |
 | **MCP Server (AI Agents)** | `https://wallet.astronuna.com/mcp` | `https://dex.astronuna.com/mcp` |
 | **OpenAPI 3.1 Spec** | `https://wallet.astronuna.com/openapi.json` | `https://dex.astronuna.com/openapi.json` |
 | **Machine Context (`llms.txt`)** | `https://wallet.astronuna.com/llms.txt` | `https://dex.astronuna.com/llms.txt` |
@@ -48,7 +48,7 @@ Pass header `X-Astro-Network: testnet` on AstroWallet endpoints (or `?net=testne
 | **Documentation Portal** | [`https://docs.astronuna.com`](https://docs.astronuna.com) | [`https://docs.astronuna.com`](https://docs.astronuna.com) |
 | **Health Check** | `https://wallet.astronuna.com/health` | `https://dex.astronuna.com/health` |
 | **Relay Discovery** | `https://wallet.astronuna.com/v1/relay/config` | *(delegates to Astro Wallet)* |
-| **Telegram Community** | [`@AstroSoroban`](https://t.me/AstroSoroban) | [`@AstroSoroban`](https://t.me/AstroSoroban) |
+| **Telegram Community** | [`@AstroNunaCommunity`](https://t.me/AstroNunaCommunity) | [`@AstroNunaCommunity`](https://t.me/AstroNunaCommunity) |
 
 ---
 
