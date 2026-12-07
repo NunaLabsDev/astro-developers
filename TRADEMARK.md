@@ -5,10 +5,10 @@ Copyright (c) 2026 NunaLabs. All Rights Reserved.
 The following names, wordmarks, visual identities, and artwork are exclusive
 trademarks and brand assets of **NunaLabs**:
 
-- **NunaLabs**
+- **NunaLabs**, **Astro Nuna** (`astronuna.com`)
 - **ASTRO** (in connection with Stellar / Soroban / Telegram Mini App financial software)
-- **AstroWallet**, **AstroID**, **AstroConnect**, **Astro Shield**
-- **AstroDex**, **AstroGate**, **Sorobits**
+- **Astro Wallet**, **AstroID**, **AstroConnect**, **Astro Shield**
+- **Astro Dex**
 - **Astro Navigators** pixel-art guardians and NunaLabs' private Apple Liquid Glass design tokens
 
 ## Permitted Descriptive References

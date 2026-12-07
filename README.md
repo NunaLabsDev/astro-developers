@@ -1,6 +1,6 @@
-# NunaLabs ASTRO Developer Hub
+# Astro Nuna — Public Developer & Transparency Hub
 
-Official public documentation, open integration SDKs, Model Context Protocol (**MCP**) specifications for AI agents, runnable TypeScript examples, and auditable Soroban smart contracts for the **NunaLabs ASTRO** ecosystem on **Stellar** (`AstroWallet` + `AstroDex`).
+Official public documentation, open integration SDKs, Model Context Protocol (**MCP**) specifications for AI agents, runnable TypeScript examples, and auditable Soroban smart contracts for **Astro Nuna** (`https://astronuna.com`), built by **NunaLabs** on **Stellar** (**Astro Wallet** + **Astro Dex**).
 
 ---
 
@@ -37,16 +37,18 @@ npm install @astrowallet/connect @astrowallet/security-shield
 
 Pass header `X-Astro-Network: testnet` on AstroWallet endpoints (or `?net=testnet` on AstroDex endpoints) to target Stellar Testnet.
 
-| Surface | AstroWallet (Pillar 1 — Custody & SSO Hub) | AstroDex (Pillar 3 — DEX Aggregator & Scanner) |
+| Surface | Astro Wallet (Custody & SSO Hub) | Astro Dex (Trading Terminal & Scanner) |
 | :--- | :--- | :--- |
-| **Telegram Mini App** | [`t.me/AstroWalletAppBot/wallet`](https://t.me/AstroWalletAppBot/wallet) | [`t.me/AstroDexBot`](https://t.me/AstroDexBot) |
+| **Public Website** | [`https://astronuna.com`](https://astronuna.com) | [`https://astronuna.com`](https://astronuna.com) |
+| **Telegram Mini App** | [`t.me/AstroWalletAppBot/wallet`](https://t.me/AstroWalletAppBot/wallet) (`https://wallet.astronuna.com`) | [`t.me/AstroDexBot/dex`](https://t.me/AstroDexBot/dex) (`https://dex.astronuna.com`) |
 | **MCP Server (AI Agents)** | `https://wallet.astronuna.com/mcp` | `https://dex.astronuna.com/mcp` |
 | **OpenAPI 3.1 Spec** | `https://wallet.astronuna.com/openapi.json` | `https://dex.astronuna.com/openapi.json` |
 | **Machine Context (`llms.txt`)** | `https://wallet.astronuna.com/llms.txt` | `https://dex.astronuna.com/llms.txt` |
 | **SEP-0001 `stellar.toml`** | `https://wallet.astronuna.com/.well-known/stellar.toml` | `https://dex.astronuna.com/.well-known/stellar.toml` |
-| **Documentation Portal** | [`https://docs.astronuna.com`](https://docs.astronuna.com) | [`docs/INDEX.md`](docs/INDEX.md) |
+| **Documentation Portal** | [`https://docs.astronuna.com`](https://docs.astronuna.com) | [`https://docs.astronuna.com`](https://docs.astronuna.com) |
 | **Health Check** | `https://wallet.astronuna.com/health` | `https://dex.astronuna.com/health` |
-| **Relay Discovery** | `https://wallet.astronuna.com/v1/relay/config` | *(delegates to AstroWallet)* |
+| **Relay Discovery** | `https://wallet.astronuna.com/v1/relay/config` | *(delegates to Astro Wallet)* |
+| **Telegram Community** | [`@AstroSoroban`](https://t.me/AstroSoroban) | [`@AstroSoroban`](https://t.me/AstroSoroban) |
 
 ---
 

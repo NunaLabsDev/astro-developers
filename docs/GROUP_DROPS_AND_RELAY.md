@@ -27,10 +27,10 @@ Every Gift Link (`1` recipient) or Group Drop (**Equal Split** `2–1,000` or **
 
 ```bash
 # Mainnet
-curl https://astro-wallet.pages.dev/v1/relay/config
+curl https://wallet.astronuna.com/v1/relay/config
 
 # Testnet
-curl -H "X-Astro-Network: testnet" https://astro-wallet.pages.dev/v1/relay/config
+curl -H "X-Astro-Network: testnet" https://wallet.astronuna.com/v1/relay/config
 ```
 
 Returns public, non-secret status including `sponsorEnabled`, `sponsorFunded`, `sponsorAddress`, `gaslessSorobanEnabled`, `platformBootstrapEnabled` *(always `false` in production)*, `supportedModes`, and reserve constants in stroops (`10000000` base, `5000000` trustline, `500000` gas buffer).
@@ -53,7 +53,7 @@ Canonical SEP-53 challenge message signed by the claimant's wallet:
 astrowallet-bootstrap:v1:${network}:${mode}:${address}:${timestamp}:${nonce}
 ```
 
-- **CORS:** Allow origin `https://astro-wallet.pages.dev`, methods `POST, OPTIONS`, headers `Content-Type, X-Astro-Network`.
+- **CORS:** Allow origin `https://wallet.astronuna.com`, methods `POST, OPTIONS`, headers `Content-Type, X-Astro-Network`.
 - **Single-step (`gift_xlm`):** Return `{ "ok": true, "mode": "gift_xlm", "hash": "<64-hex>", "status": "submitted" }`.
 - **Two-step (`sponsored_reserve`):**
   1. First call returns `{ "ok": true, "mode": "sponsored_reserve", "sponsorSignedXdr": "<base64>" }`.
@@ -69,5 +69,5 @@ See the ready-to-adapt MIT template at [`examples/community-sponsor-relay.ts`](.
   - `i2_<idHex16>_<sigB64u43>`
   - `i2_<idHex16>_<sigB64u43>_<secretB64u43>`
 - **Native Telegram Inline Card (Bot API 8.0+):** `POST /v1/intents/:id/prepare-share` uses `savePreparedInlineMessage` + client `Telegram.WebApp.shareMessage(id)`.
-- **OpenGraph Social Preview Route:** `https://astro-wallet.pages.dev/d/<id>?s=<sigB64u>#k=<secretB64u>` — strict CSP (`script-src 'self'; style-src 'self'`), keeping the `#k=` claim secret exclusively in the browser URL hash fragment (never transmitted to servers or link crawlers).
+- **OpenGraph Social Preview Route:** `https://wallet.astronuna.com/d/<id>?s=<sigB64u>#k=<secretB64u>` — strict CSP (`script-src 'self'; style-src 'self'`), keeping the `#k=` claim secret exclusively in the browser URL hash fragment (never transmitted to servers or link crawlers).
 - **UI/UX Standardization Baseline:** All ASTRO ecosystem Telegram Mini Apps enforce 100% English public copy, Apple Liquid Glass orbital palette, `>= 16px` mobile inputs (anti-zoom), `40–44px` touch targets, issuer-verified oracle USD prices, and zero FaceID-only copy.

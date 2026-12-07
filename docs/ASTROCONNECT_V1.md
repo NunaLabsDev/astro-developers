@@ -15,7 +15,7 @@ npm install @astrowallet/connect @astrowallet/security-shield
 
 AstroConnect v1 is compliant with Telegram Mini App Terms of Service (§7.3–7.4) — no `window.stellar` injection required:
 
-1. Your app calls `POST https://astro-wallet.pages.dev/v1/connect/requests` (or uses `createAstroConnectClient`) with `action` (`auth` | `sign_message` | `sign_xdr` | `sign_auth_entry`), app metadata (`name`, `botUsername`, `miniAppShortName`), and payload.
+1. Your app calls `POST https://wallet.astronuna.com/v1/connect/requests` (or uses `createAstroConnectClient`) with `action` (`auth` | `sign_message` | `sign_xdr` | `sign_auth_entry`), app metadata (`name`, `botUsername`, `miniAppShortName`), and payload.
 2. AstroWallet returns `{ requestId, sig, resultToken, deepLink, expressWebUrl }`.
 3. Open `deepLink` (`https://t.me/AstroWalletAppBot/wallet?startapp=c-<requestId>-<sig>`) via `Telegram.WebApp.openTelegramLink(deepLink)`.
 4. Inside AstroWallet, the user sees an independent **Scan & Shield** Clear-Sign breakdown (including simulated `balanceDiffs` and CAP-38 LP deposit/withdraw previews) and approves in 1 biometric tap.
@@ -35,7 +35,7 @@ AstroConnect v1 is compliant with Telegram Mini App Terms of Service (§7.3–7.
 
 ## 5. Additional References
 
-- AstroWallet OpenAPI 3.1: `https://astro-wallet.pages.dev/openapi.json`
-- AstroWallet SEP-0001 TOML: `https://astro-wallet.pages.dev/.well-known/stellar.toml`
-- AstroDex OpenAPI 3.1: `https://astrodex.pages.dev/openapi.json`
-- AstroDex SEP-0001 TOML: `https://astrodex.pages.dev/.well-known/stellar.toml`
+- AstroWallet OpenAPI 3.1: `https://wallet.astronuna.com/openapi.json`
+- AstroWallet SEP-0001 TOML: `https://wallet.astronuna.com/.well-known/stellar.toml`
+- AstroDex OpenAPI 3.1: `https://dex.astronuna.com/openapi.json`
+- AstroDex SEP-0001 TOML: `https://dex.astronuna.com/.well-known/stellar.toml`
