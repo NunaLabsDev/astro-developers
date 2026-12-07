@@ -33,6 +33,6 @@ match the deployed Mainnet WASM hash:
 
 Do **not** open a public GitHub issue for security vulnerabilities.
 
-1. Use **GitHub Private Vulnerability Reporting** (Security tab → *Report a vulnerability*) on this repository.
+1. Email **`security@astronuna.com`** or use **GitHub Private Vulnerability Reporting** (Security tab → *Report a vulnerability*) on this repository.
 2. Include reproduction steps, affected endpoint/package/contract ID, network (`testnet` or `mainnet`), and impact assessment.
 3. NunaLabs acknowledges valid security reports within 48 hours and coordinates responsible disclosure once patched.
