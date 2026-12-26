@@ -64,6 +64,19 @@ Pass header `X-Astro-Network: testnet` on AstroWallet endpoints (or `?net=testne
 
 ---
 
+## Open MIT Protocol Primitives (Stellar Testnet)
+
+Standalone, Protocol 30 ("Bell") Soroban building blocks published by NunaLabs under the **MIT license** with formal verification (Kani + Z3 SMT):
+
+| Protocol | Repo & License | Live Testnet Contract | Live Interactive Lab |
+| :--- | :--- | :--- | :--- |
+| **`PulseGuard` v0.2.0** *(SEP-40 Multi-Oracle Aggregator & Circuit Breaker)* | [`NunaLabsDev/pulseguard`](https://github.com/NunaLabsDev/pulseguard) (MIT) | `CCBD6OXCNZ7UGRG2PA6UDTK2GXT64FUTGLBGPR3TIPE4KL3RVOOFLOX5` | [`pulseguard.pages.dev`](https://pulseguard.pages.dev) |
+| **`ClearRail` v0.2.0** *(Circle CCTP V2 Domain 27 Landing Router)* | [`NunaLabsDev/clearrail`](https://github.com/NunaLabsDev/clearrail) (MIT) | `CBHAWPCQ5464HSE33MWMQYPLJ2T7T5L3HEQ4S5IXQFFQ33PIST2LGZRK` | [`clearrail.pages.dev`](https://clearrail.pages.dev) |
+
+*(Both protocols are live on **Stellar Testnet** and formally verified locally with Kani + Z3; Mainnet deployments await external third-party audits.)*
+
+---
+
 ## Quick Navigation
 
 - [`docs/INDEX.md`](docs/INDEX.md) — Complete documentation map
