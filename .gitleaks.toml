@@ -1,0 +1,16 @@
+title = "Astro Developers Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow synthetic test fixtures, public docs, and Stellar G.../C... public addresses"
+paths = [
+  '''test_snapshots/''',
+  '''\.example$''',
+  '''node_modules/''',
+  '''target/''',
+]
+regexes = [
+  '''^[GC][A-Z2-7]{55}$''',
+]

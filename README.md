@@ -57,8 +57,9 @@ Pass header `X-Astro-Network: testnet` on AstroWallet endpoints (or `?net=testne
 | Artifact | Network | Identifier |
 | :--- | :--- | :--- |
 | **ClaimEscrow V3.1 Contract** | Mainnet | `CBL4KL64L55LZPRZJIZP6RWUBNOZ7NN2MJ2XCUYP6AGQFAIVXGIEY6KD` |
-| **ClaimEscrow Active WASM (`v3.1.0`)** | Mainnet | `b0b86ae65bbbf29133d30e8e747fecc3a10b50d358e94db3e09fbfd3b56e6901` |
-| **ClaimEscrow Pending WASM (`v3.1.1`)** | Mainnet *(timelock `2026-12-07T18:38Z`)* / Testnet | `f72ce46a70b98335e82d8fc6f6231d4342b21be487f38e52f41578743cf8420c` |
+| **ClaimEscrow Active WASM (`v3.1.0`)** | Mainnet / Testnet | `b0b86ae65bbbf29133d30e8e747fecc3a10b50d358e94db3e09fbfd3b56e6901` |
+| **ClaimEscrow Pending WASM (`v3.1.1`)** | Mainnet *(timelock expired `2026-12-07T18:38Z`)* | `f72ce46a70b98335e82d8fc6f6231d4342b21be487f38e52f41578743cf8420c` |
+| **ClaimEscrow Audited WASM (`v3.1.2`)** | Testnet *(uploaded)* / Mainnet *(queued)* | `1de3dcd11769a2b91b3427bf48010abcc541e52f53053cf312e9702c6ef13e25` |
 | **ClaimEscrow V3.1 Contract** | Testnet | `CBYPFD2NTNQC6YR47YDG26AUJAP53TFI5TICBM2RVB47XY6NMAG44HKU` |
 | **AstroWallet SEP-10 Signing Key** | Mainnet / Testnet | `GBFRJ6WMZJ37EQBA34RUEZBDSGZBKRY5T2JIVPG7EHJXZZUSKKQD6YRT` |
 

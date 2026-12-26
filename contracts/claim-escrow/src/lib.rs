@@ -6,7 +6,7 @@ use soroban_sdk::{
     symbol_short, token, xdr::ToXdr, Address, Bytes, BytesN, Env, Vec,
 };
 
-contractmeta!(key = "binver", val = "3.1.1");
+contractmeta!(key = "binver", val = "3.1.2");
 contractmeta!(key = "name", val = "astrowallet-claim-escrow");
 
 // Conservative 3s/ledger lower bound prevents premature archival if ledger close times speed up.
@@ -23,6 +23,7 @@ const MAX_CLAIM_DURATION_SECS: u64 = 30 * 86_400;
 const MIN_UPGRADE_DELAY_SECS: u64 = 48 * 3_600;
 const DEFAULT_UPGRADE_DELAY_SECS: u64 = 48 * 3_600;
 const MAX_UPGRADE_DELAY_SECS: u64 = 30 * 86_400;
+const UPGRADE_EXECUTION_WINDOW_SECS: u64 = 7 * 86_400;
 const MAX_BATCH_CLAIMS: u32 = 25;
 const MAX_DROP_CLAIMS: u32 = 1_000;
 
@@ -47,6 +48,7 @@ pub enum ClaimError {
     NotInitialized = 15,
     InsufficientExcess = 16,
     Overflow = 17,
+    /// Reserved discriminant (Soroban host enforces non-reentrancy; contract follows CEI).
     Reentrancy = 18,
     NoPendingGuardian = 19,
     UpgradesLocked = 20,
@@ -59,6 +61,7 @@ pub enum ClaimError {
     UpgradeTimelockActive = 27,
     InvalidUpgradeHash = 28,
     InvalidUpgradeDelay = 29,
+    UpgradeProposalExpired = 30,
 }
 
 #[contracttype]
@@ -92,6 +95,7 @@ pub enum DataKey {
 pub struct PendingUpgrade {
     pub new_wasm_hash: BytesN<32>,
     pub execute_after: u64,
+    pub expires_at: u64,
 }
 
 #[contracttype]
@@ -600,6 +604,7 @@ impl ClaimEscrowContract {
 
         env.storage().instance().set(&DataKey::Guardian, &pending);
         env.storage().instance().remove(&DataKey::PendingGuardian);
+        env.storage().instance().remove(&DataKey::PendingUpgrade);
         extend_instance_ttl(&env);
 
         env.events()
@@ -623,13 +628,19 @@ impl ClaimEscrowContract {
             .unwrap_or(DEFAULT_UPGRADE_DELAY_SECS)
     }
 
-    /// Updates upgrade timelock delay (`48h..=30d`).
+    /// Updates upgrade timelock delay monotonically (`current..=30d`); blocked while an upgrade is pending.
     pub fn set_upgrade_delay(env: Env, delay_secs: u64) -> Result<(), ClaimError> {
         let guardian = require_guardian(&env)?;
         if Self::is_upgrades_locked(env.clone()) {
             return Err(ClaimError::UpgradesLocked);
         }
-        if !(MIN_UPGRADE_DELAY_SECS..=MAX_UPGRADE_DELAY_SECS).contains(&delay_secs) {
+        if env.storage().instance().has(&DataKey::PendingUpgrade) {
+            return Err(ClaimError::AlreadyExists);
+        }
+        let current_delay = Self::get_upgrade_delay(env.clone());
+        if !(MIN_UPGRADE_DELAY_SECS..=MAX_UPGRADE_DELAY_SECS).contains(&delay_secs)
+            || delay_secs < current_delay
+        {
             return Err(ClaimError::InvalidUpgradeDelay);
         }
         env.storage()
@@ -671,9 +682,13 @@ impl ClaimEscrowContract {
             .timestamp()
             .checked_add(delay)
             .ok_or(ClaimError::Overflow)?;
+        let expires_at = execute_after
+            .checked_add(UPGRADE_EXECUTION_WINDOW_SECS)
+            .ok_or(ClaimError::Overflow)?;
         let pending = PendingUpgrade {
             new_wasm_hash: new_wasm_hash.clone(),
             execute_after,
+            expires_at,
         };
         env.storage()
             .instance()
@@ -698,8 +713,12 @@ impl ClaimEscrowContract {
             .instance()
             .get(&DataKey::PendingUpgrade)
             .ok_or(ClaimError::NoPendingUpgrade)?;
-        if env.ledger().timestamp() < pending.execute_after {
+        let now = env.ledger().timestamp();
+        if now < pending.execute_after {
             return Err(ClaimError::UpgradeTimelockActive);
+        }
+        if now > pending.expires_at {
+            return Err(ClaimError::UpgradeProposalExpired);
         }
         env.storage().instance().remove(&DataKey::PendingUpgrade);
         extend_instance_ttl(&env);
@@ -821,6 +840,9 @@ impl ClaimEscrowContract {
         }
 
         token_client.transfer(&contract_addr, &to, &amount);
+        if token_client.balance(&contract_addr) < escrowed {
+            return Err(ClaimError::UnsupportedTokenBehavior);
+        }
         if escrowed > 0 {
             env.storage().persistent().extend_ttl(
                 &DataKey::EscrowedBalance(token.clone()),
@@ -1107,7 +1129,7 @@ impl ClaimEscrowContract {
         deposit.expires_at = new_expires_at;
         let ttl = compute_claim_ttl_ledgers(now, new_expires_at);
         env.storage().persistent().set(&key, &deposit);
-        env.storage().persistent().extend_ttl(&key, ttl / 2, ttl);
+        env.storage().persistent().extend_ttl(&key, ttl, ttl);
         env.storage().persistent().extend_ttl(
             &DataKey::EscrowedBalance(deposit.token),
             ESCROWED_BALANCE_TTL_THRESHOLD,
@@ -1135,7 +1157,7 @@ impl ClaimEscrowContract {
         }
 
         let ttl = compute_claim_ttl_ledgers(env.ledger().timestamp(), deposit.expires_at);
-        env.storage().persistent().extend_ttl(&key, ttl / 2, ttl);
+        env.storage().persistent().extend_ttl(&key, ttl, ttl);
         env.storage().persistent().extend_ttl(
             &DataKey::EscrowedBalance(deposit.token),
             ESCROWED_BALANCE_TTL_THRESHOLD,
@@ -1373,7 +1395,7 @@ impl ClaimEscrowContract {
         drop.expires_at = new_expires_at;
         let ttl = compute_claim_ttl_ledgers(now, new_expires_at);
         env.storage().persistent().set(&key, &drop);
-        env.storage().persistent().extend_ttl(&key, ttl / 2, ttl);
+        env.storage().persistent().extend_ttl(&key, ttl, ttl);
         env.storage().persistent().extend_ttl(
             &DataKey::EscrowedBalance(drop.token),
             ESCROWED_BALANCE_TTL_THRESHOLD,
@@ -1401,7 +1423,7 @@ impl ClaimEscrowContract {
         }
 
         let ttl = compute_claim_ttl_ledgers(env.ledger().timestamp(), drop.expires_at);
-        env.storage().persistent().extend_ttl(&key, ttl / 2, ttl);
+        env.storage().persistent().extend_ttl(&key, ttl, ttl);
         env.storage().persistent().extend_ttl(
             &DataKey::EscrowedBalance(drop.token),
             ESCROWED_BALANCE_TTL_THRESHOLD,
@@ -2887,5 +2909,310 @@ mod test {
                 .has(&DataKey::EscrowedBalance(token_id.clone()))
         });
         assert!(!key_still_present);
+    }
+
+    #[contract]
+    pub struct OutboundSurchargeToken;
+
+    #[contractimpl]
+    impl OutboundSurchargeToken {
+        pub fn init(env: Env, sender: Address, amount: i128) {
+            env.storage().instance().set(&sender, &amount);
+        }
+
+        pub fn set_surcharge_active(env: Env, active: bool) {
+            env.storage()
+                .instance()
+                .set(&symbol_short!("surchg"), &active);
+        }
+
+        pub fn balance(env: Env, id: Address) -> i128 {
+            env.storage().instance().get(&id).unwrap_or(0)
+        }
+
+        pub fn transfer(env: Env, from: Address, to: Address, amount: i128) {
+            from.require_auth();
+            let surchg: bool = env
+                .storage()
+                .instance()
+                .get(&symbol_short!("surchg"))
+                .unwrap_or(false);
+            let extra = if surchg { amount } else { 0 };
+            let from_bal: i128 = env.storage().instance().get(&from).unwrap_or(0);
+            let to_bal: i128 = env.storage().instance().get(&to).unwrap_or(0);
+            let total_debit = amount + extra;
+            assert!(from_bal >= total_debit);
+            env.storage()
+                .instance()
+                .set(&from, &(from_bal - total_debit));
+            env.storage().instance().set(&to, &(to_bal + amount));
+        }
+    }
+
+    #[test]
+    fn test_v312_upgrade_delay_monotonic_and_blocked_while_pending() {
+        let env = Env::default();
+        env.mock_all_auths();
+        env.ledger().with_mut(|li| {
+            li.timestamp = 10_000;
+            li.max_entry_ttl = 3_110_400;
+        });
+        let guardian = Address::generate(&env);
+        let escrow_id = env.register(ClaimEscrowContract, (Some(guardian),));
+        let client = ClaimEscrowContractClient::new(&env, &escrow_id);
+
+        client.set_upgrade_delay(&MAX_UPGRADE_DELAY_SECS);
+        assert_eq!(client.get_upgrade_delay(), MAX_UPGRADE_DELAY_SECS);
+
+        // Downgrading delay back to 48h must fail
+        assert_eq!(
+            client.try_set_upgrade_delay(&MIN_UPGRADE_DELAY_SECS),
+            Err(Ok(ClaimError::InvalidUpgradeDelay))
+        );
+
+        // Changing delay while a PendingUpgrade exists must fail
+        let wasm_a = BytesN::from_array(&env, &[0x11u8; 32]);
+        client.propose_upgrade(&wasm_a);
+        assert_eq!(
+            client.try_set_upgrade_delay(&MAX_UPGRADE_DELAY_SECS),
+            Err(Ok(ClaimError::AlreadyExists))
+        );
+    }
+
+    #[test]
+    fn test_v312_pending_upgrade_expires_and_clears_on_guardian_rotation() {
+        let env = Env::default();
+        env.mock_all_auths();
+        env.ledger().with_mut(|li| {
+            li.timestamp = 1_000;
+            li.max_entry_ttl = 3_110_400;
+        });
+        let guardian = Address::generate(&env);
+        let new_guardian = Address::generate(&env);
+        let escrow_id = env.register(ClaimEscrowContract, (Some(guardian),));
+        let client = ClaimEscrowContractClient::new(&env, &escrow_id);
+
+        let wasm_a = BytesN::from_array(&env, &[0x22u8; 32]);
+        let pending = client.propose_upgrade(&wasm_a);
+        assert_eq!(
+            pending.expires_at,
+            pending.execute_after + UPGRADE_EXECUTION_WINDOW_SECS
+        );
+
+        // Warp past expires_at -> must reject as expired
+        env.ledger().with_mut(|li| {
+            li.timestamp = pending.expires_at + 1;
+        });
+        assert_eq!(
+            client.try_execute_upgrade(),
+            Err(Ok(ClaimError::UpgradeProposalExpired))
+        );
+
+        // Cancel, re-propose, rotate guardian -> pending upgrade must be cleared
+        client.cancel_upgrade();
+        client.propose_upgrade(&wasm_a);
+        assert!(client.get_pending_upgrade().is_some());
+        client.propose_guardian(&new_guardian);
+        client.accept_guardian();
+        assert_eq!(client.get_guardian(), Some(new_guardian));
+        assert!(client.get_pending_upgrade().is_none());
+    }
+
+    #[test]
+    fn test_v312_extend_ttl_always_extends_claim_and_drop_no_silent_noop() {
+        use soroban_sdk::testutils::storage::Persistent as _;
+        let env = Env::default();
+        env.mock_all_auths();
+        env.ledger().with_mut(|li| {
+            li.timestamp = 1_000;
+            li.sequence_number = 100;
+            li.max_entry_ttl = 3_110_400;
+        });
+
+        let admin = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let token_id = env.register_stellar_asset_contract_v2(admin).address();
+        StellarAssetClient::new(&env, &token_id).mint(&sender, &1_000);
+
+        let escrow_id = env.register(ClaimEscrowContract, (None::<Address>,));
+        let client = ClaimEscrowContractClient::new(&env, &escrow_id);
+
+        let sk = SigningKey::from_bytes(&[7u8; 32]);
+        let pk = BytesN::from_array(&env, &sk.verifying_key().to_bytes());
+        let claim_id = BytesN::from_array(&env, &[0xA1u8; 32]);
+        let drop_id = BytesN::from_array(&env, &[0xB2u8; 32]);
+
+        // 14-day claim and drop (initial TTL = 806_400 ledgers)
+        let exp_14d = 1_000 + 14 * 86_400;
+        client.create_claim(&claim_id, &sender, &token_id, &100, &pk, &exp_14d, &true);
+        client.create_drop(&drop_id, &sender, &token_id, &100, &2, &pk, &exp_14d, &true);
+
+        let exp_30d = 1_000 + 30 * 86_400;
+        let expected_30d_ttl = compute_claim_ttl_ledgers(1_000, exp_30d);
+        assert!(expected_30d_ttl >= 1_267_200);
+
+        // Immediately extend to 30d: previously skipped because ttl/2 < current_ttl < ttl
+        client.extend_claim_expiry(&claim_id, &exp_30d);
+        client.extend_drop_expiry(&drop_id, &exp_30d);
+
+        let claim_ttl = env.as_contract(&escrow_id, || {
+            env.storage()
+                .persistent()
+                .get_ttl(&DataKey::Claim(claim_id.clone()))
+        });
+        let drop_ttl = env.as_contract(&escrow_id, || {
+            env.storage()
+                .persistent()
+                .get_ttl(&DataKey::Drop(drop_id.clone()))
+        });
+        assert!(claim_ttl >= 1_267_200, "claim ttl {claim_ttl} not extended");
+        assert!(drop_ttl >= 1_267_200, "drop ttl {drop_ttl} not extended");
+
+        // Advance ledgers so ttl/2 < current_ttl < ttl, then verify extend_*_ttl actually bumps
+        env.ledger().with_mut(|li| {
+            li.sequence_number += 100_000;
+        });
+        client.extend_claim_ttl(&claim_id);
+        client.extend_drop_ttl(&drop_id);
+        let claim_ttl_after = env.as_contract(&escrow_id, || {
+            env.storage()
+                .persistent()
+                .get_ttl(&DataKey::Claim(claim_id.clone()))
+        });
+        let drop_ttl_after = env.as_contract(&escrow_id, || {
+            env.storage()
+                .persistent()
+                .get_ttl(&DataKey::Drop(drop_id.clone()))
+        });
+        assert_eq!(claim_ttl_after, expected_30d_ttl);
+        assert_eq!(drop_ttl_after, expected_30d_ttl);
+    }
+
+    #[test]
+    fn test_v312_rescue_excess_reverts_on_asymmetric_outbound_surcharge_token() {
+        let env = Env::default();
+        env.mock_all_auths();
+        env.ledger().with_mut(|li| {
+            li.timestamp = 1_000;
+            li.max_entry_ttl = 3_110_400;
+        });
+
+        let guardian = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let recipient = Address::generate(&env);
+        let token_id = env.register(OutboundSurchargeToken, ());
+        let token = OutboundSurchargeTokenClient::new(&env, &token_id);
+        token.init(&sender, &200);
+
+        let escrow_id = env.register(ClaimEscrowContract, (Some(guardian),));
+        let client = ClaimEscrowContractClient::new(&env, &escrow_id);
+
+        let sk = SigningKey::from_bytes(&[9u8; 32]);
+        let pk = BytesN::from_array(&env, &sk.verifying_key().to_bytes());
+        let claim_id = BytesN::from_array(&env, &[0xC3u8; 32]);
+        client.create_claim(&claim_id, &sender, &token_id, &100, &pk, &2_000, &true);
+        // Send 60 accidental excess tokens so escrow holds 160 (escrowed=100, excess=60)
+        token.transfer(&sender, &escrow_id, &60);
+        // Enable 100% outbound surcharge on transfers (debit = 2 * amount)
+        token.set_surcharge_active(&true);
+
+        // Rescuing 60 debits 120, leaving 40 < 100 escrowed -> must fail closed & revert!
+        assert_eq!(
+            client.try_rescue_excess(&token_id, &recipient, &60),
+            Err(Ok(ClaimError::UnsupportedTokenBehavior))
+        );
+        assert_eq!(token.balance(&escrow_id), 160);
+        assert_eq!(client.get_escrowed_balance(&token_id), 100);
+    }
+
+    #[test]
+    fn test_v312_unmocked_auth_enforced_across_all_mutating_entrypoints() {
+        let env = Env::default();
+        env.ledger().with_mut(|li| {
+            li.timestamp = 1_000;
+            li.max_entry_ttl = 3_110_400;
+        });
+
+        let admin = Address::generate(&env);
+        let guardian = Address::generate(&env);
+        let new_guardian = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let dest = Address::generate(&env);
+        let token_id = env.register_stellar_asset_contract_v2(admin).address();
+
+        // Uninitialized contract state (simulate legacy deploy without __constructor): init without auth must fail
+        let uninit_id = env.register(ClaimEscrowContract, (None::<Address>,));
+        env.as_contract(&uninit_id, || {
+            env.storage().instance().remove(&DataKey::Initialized);
+        });
+        let uninit = ClaimEscrowContractClient::new(&env, &uninit_id);
+        assert!(uninit.try_init(&guardian).is_err());
+
+        // Seed initialized contract with a guardian, pending guardian, pending upgrade, claim, and drop
+        let escrow_id = env.register(ClaimEscrowContract, (Some(guardian.clone()),));
+        let client = ClaimEscrowContractClient::new(&env, &escrow_id);
+        let wasm_a = BytesN::from_array(&env, &[0x44u8; 32]);
+        let sk = SigningKey::from_bytes(&[12u8; 32]);
+        let pk = BytesN::from_array(&env, &sk.verifying_key().to_bytes());
+        let claim_id = BytesN::from_array(&env, &[0xD4u8; 32]);
+        let drop_id = BytesN::from_array(&env, &[0xE5u8; 32]);
+
+        env.mock_all_auths();
+        StellarAssetClient::new(&env, &token_id).mint(&sender, &1_000);
+        client.create_claim(&claim_id, &sender, &token_id, &100, &pk, &2_000, &true);
+        client.create_drop(&drop_id, &sender, &token_id, &100, &2, &pk, &2_000, &true);
+        client.propose_guardian(&new_guardian);
+        client.propose_upgrade(&wasm_a);
+
+        // Clear all mocked auths -> every privileged/sender mutation must reject!
+        env.set_auths(&[]);
+        assert!(client.try_propose_guardian(&dest).is_err());
+        assert!(client.try_cancel_guardian().is_err());
+        assert!(client.try_accept_guardian().is_err());
+        assert!(client
+            .try_set_upgrade_delay(&MAX_UPGRADE_DELAY_SECS)
+            .is_err());
+        assert!(client.try_propose_upgrade(&wasm_a).is_err());
+        assert!(client.try_cancel_upgrade().is_err());
+        assert!(client.try_lock_upgrades().is_err());
+        assert!(client.try_set_deposits_paused(&true).is_err());
+        assert!(client.try_rescue_excess(&token_id, &dest, &1).is_err());
+
+        let batch = Vec::from_array(
+            &env,
+            [BatchClaimItem {
+                claim_id: BytesN::from_array(&env, &[0xF6u8; 32]),
+                amount: 10,
+                claim_pubkey: pk.clone(),
+                expires_at: 2_000,
+                cancellable: true,
+            }],
+        );
+        assert!(client
+            .try_create_claim_batch(&sender, &token_id, &batch)
+            .is_err());
+        assert!(client.try_extend_claim_expiry(&claim_id, &2_500).is_err());
+        assert!(client
+            .try_create_drop(
+                &BytesN::from_array(&env, &[0xF7u8; 32]),
+                &sender,
+                &token_id,
+                &10,
+                &2,
+                &pk,
+                &2_000,
+                &true,
+            )
+            .is_err());
+        assert!(client.try_cancel_drop(&drop_id).is_err());
+        assert!(client.try_cancel_drop_to(&drop_id, &dest).is_err());
+        assert!(client.try_extend_drop_expiry(&drop_id, &2_500).is_err());
+
+        env.ledger().with_mut(|li| {
+            li.timestamp = 1_000 + MIN_UPGRADE_DELAY_SECS + 1;
+        });
+        assert!(client.try_execute_upgrade().is_err());
+        assert!(client.try_refund_expired_to(&claim_id, &dest).is_err());
+        assert!(client.try_refund_expired_drop_to(&drop_id, &dest).is_err());
     }
 }

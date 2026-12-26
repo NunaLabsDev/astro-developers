@@ -26,8 +26,9 @@ match the deployed Mainnet WASM hash:
 
 - **Mainnet Contract ID:** `CBL4KL64L55LZPRZJIZP6RWUBNOZ7NN2MJ2XCUYP6AGQFAIVXGIEY6KD`
 - **Mainnet Active WASM SHA-256 (`v3.1.0`):** `b0b86ae65bbbf29133d30e8e747fecc3a10b50d358e94db3e09fbfd3b56e6901`
-- **Pending Timelocked WASM SHA-256 (`v3.1.1`, `soroban-sdk = "=28.0.0"`):** `f72ce46a70b98335e82d8fc6f6231d4342b21be487f38e52f41578743cf8420c` *(scheduled on Mainnet via `propose_upgrade` tx `b9809b6c...`, executable after `2026-12-07T18:38:12Z`; uploaded on Testnet tx `9cc1bcc4...`)*
-- **Testnet Contract ID:** `CBYPFD2NTNQC6YR47YDG26AUJAP53TFI5TICBM2RVB47XY6NMAG44HKU`
+- **Pending Mainnet Timelocked WASM (`v3.1.1`):** `f72ce46a70b98335e82d8fc6f6231d4342b21be487f38e52f41578743cf8420c` *(timelock expired `2026-12-07T18:38:12Z`; superseded by audited `v3.1.2` below)*
+- **Audited `v3.1.2` WASM SHA-256 (`soroban-sdk = "=28.0.0"`, `28,527 B`):** `1de3dcd11769a2b91b3427bf48010abcc541e52f53053cf312e9702c6ef13e25` *(uploaded on Testnet tx `2813bd4b0d11804b97a0bfad025e1e1c0340ce2c0572af304ead43052f24e5b9`; queued for Mainnet upgrade)*
+- **Testnet Contract ID:** `CBYPFD2NTNQC6YR47YDG26AUJAP53TFI5TICBM2RVB47XY6NMAG44HKU` *(active `v3.1.0` `b0b86ae6...6901`)*
 
 ## Reporting a Vulnerability
 
