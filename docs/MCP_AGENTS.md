@@ -16,10 +16,10 @@ Ready-to-paste client configuration: [`examples/mcp-config.json`](../examples/mc
 | Tool | Required Args | Description |
 | :--- | :--- | :--- |
 | `get_wallet_info` | *(none)* | Active Stellar network, AstroConnect v1 endpoints, `ClaimEscrow V3.1` contract ID, and published `@astrowallet/*` npm coordinates. |
-| `resolve_astroid` | `query` (`string`) | Resolves a Telegram `@username`, numeric Telegram user ID, or Stellar `G...`/`C...` address via the public read-only AstroID directory. |
+| `resolve_astroid` | `query` (`string`) | Resolves a public Telegram `@username` via the read-only AstroID directory. Reverse `G...`/`C...` address and numeric Telegram ID lookups are disabled for privacy on public unauthenticated calls (`-32602`). |
 | `scan_transaction` | `target` (`string`), optional `sourceAddress` | Runs **AstroWallet Clear-Sign Security Shield** on an unsigned Stellar/Soroban transaction XDR, returning verdict, findings, and simulated `balanceDiffs`. |
 
-## 3. `astrodex-mcp` Tools (4 Active Tools)
+## 3. `astrodex-mcp` Tools (5 Active Tools)
 
 | Tool | Required Args | Description |
 | :--- | :--- | :--- |
@@ -27,6 +27,7 @@ Ready-to-paste client configuration: [`examples/mcp-config.json`](../examples/mc
 | `scan_stellar_asset` | `assetId` (`string`) | Runs the "SDEX Reboot + Soroban X-Ray" forensic security audit (issuer lock, freeze/clawback flags, SEP-42, SEP-48 spec, TTL status). |
 | `get_best_swap_route` | `fromAsset`, `toAsset`, `amount` (human units), optional `accountKind` | Quotes optimal route across Classic SDEX, CAP-38 pools, Soroswap Direct & Aggregator, Aquarius, and XOXNO. |
 | `get_sdex_orderbook_depth` | `baseAsset`, `quoteAsset` | Reads live Classic SDEX orderbook bids/asks and AMM pool reserves. |
+| `get_astrogate_jackpot_radar` | *(optional filters)* | Reads active AstroGate Fair-Flywheel v4.5 bonding-curve milestone progress and jackpot radar status. |
 
 ## 4. Quick cURL Smoke Check
 

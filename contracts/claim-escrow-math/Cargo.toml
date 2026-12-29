@@ -1,0 +1,13 @@
+[package]
+name = "astrowallet-claim-escrow-math"
+version = "0.1.0"
+edition = "2021"
+license-file = "../../LICENSE-CONTRACTS"
+publish = false
+description = "Pure no_std solvency, TTL, conservation & timelock helpers for ClaimEscrow with Kani formal verification harnesses"
+
+[lib]
+crate-type = ["rlib"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }

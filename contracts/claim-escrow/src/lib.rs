@@ -1,31 +1,42 @@
 #![no_std]
 #![allow(clippy::too_many_arguments, deprecated)]
 
+use astrowallet_claim_escrow_math::{
+    compute_claim_ttl_ledgers as math_compute_claim_ttl_ledgers, compute_drop_refund_amount,
+    validate_expiry_extension, validate_rescue_excess, validate_upgrade_delay,
+    validate_upgrade_execution, verify_post_transfer_solvency, MathError, CLAIM_TTL_MAX_LEDGERS,
+    DAY_IN_LEDGERS_CONSERVATIVE, DEFAULT_UPGRADE_DELAY_SECS, MAX_CLAIM_DURATION_SECS,
+    MAX_DROP_CLAIMS, MAX_DROP_TOTAL_LIFETIME_SECS, UPGRADE_EXECUTION_WINDOW_SECS,
+};
 use soroban_sdk::{
     contract, contracterror, contractimpl, contractmeta, contracttype, panic_with_error,
     symbol_short, token, xdr::ToXdr, Address, Bytes, BytesN, Env, Vec,
 };
 
-contractmeta!(key = "binver", val = "3.1.2");
+contractmeta!(key = "binver", val = "3.2.0");
 contractmeta!(key = "name", val = "astrowallet-claim-escrow");
 
-// Conservative 3s/ledger lower bound prevents premature archival if ledger close times speed up.
-const MIN_SECS_PER_LEDGER: u64 = 3;
-const DAY_IN_LEDGERS_CONSERVATIVE: u32 = 28_800;
-const CLAIM_TTL_MIN_LEDGERS: u32 = DAY_IN_LEDGERS_CONSERVATIVE * 14;
-const CLAIM_TTL_BUFFER_LEDGERS: u32 = DAY_IN_LEDGERS_CONSERVATIVE * 14;
-const CLAIM_TTL_MAX_LEDGERS: u32 = DAY_IN_LEDGERS_CONSERVATIVE * 60;
 const ESCROWED_BALANCE_TTL_THRESHOLD: u32 = DAY_IN_LEDGERS_CONSERVATIVE * 45;
 const TERMINAL_TTL_LEDGERS: u32 = DAY_IN_LEDGERS_CONSERVATIVE * 7;
 const INSTANCE_TTL_THRESHOLD: u32 = DAY_IN_LEDGERS_CONSERVATIVE * 45;
 const INSTANCE_TTL_EXTEND_TO: u32 = CLAIM_TTL_MAX_LEDGERS;
-const MAX_CLAIM_DURATION_SECS: u64 = 30 * 86_400;
-const MIN_UPGRADE_DELAY_SECS: u64 = 48 * 3_600;
-const DEFAULT_UPGRADE_DELAY_SECS: u64 = 48 * 3_600;
-const MAX_UPGRADE_DELAY_SECS: u64 = 30 * 86_400;
-const UPGRADE_EXECUTION_WINDOW_SECS: u64 = 7 * 86_400;
 const MAX_BATCH_CLAIMS: u32 = 25;
-const MAX_DROP_CLAIMS: u32 = 1_000;
+
+fn map_math_err(err: MathError) -> ClaimError {
+    match err {
+        MathError::InvalidAmount => ClaimError::InvalidAmount,
+        MathError::InvalidExpiry => ClaimError::InvalidExpiry,
+        MathError::DurationTooLong => ClaimError::DurationTooLong,
+        MathError::InsufficientExcess => ClaimError::InsufficientExcess,
+        MathError::Overflow => ClaimError::Overflow,
+        MathError::DropExhausted => ClaimError::DropExhausted,
+        MathError::UpgradesLocked => ClaimError::UpgradesLocked,
+        MathError::AlreadyExists => ClaimError::AlreadyExists,
+        MathError::InvalidUpgradeDelay => ClaimError::InvalidUpgradeDelay,
+        MathError::UpgradeTimelockActive => ClaimError::UpgradeTimelockActive,
+        MathError::UpgradeProposalExpired => ClaimError::UpgradeProposalExpired,
+    }
+}
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -88,6 +99,7 @@ pub enum DataKey {
     DropReceipt(BytesN<32>, Address),
     PendingUpgrade,
     UpgradeDelaySecs,
+    DropMaxExpiry(BytesN<32>),
 }
 
 #[contracttype]
@@ -135,11 +147,7 @@ pub struct MultiClaimDrop {
 }
 
 fn compute_claim_ttl_ledgers(now: u64, expires_at: u64) -> u32 {
-    let duration_secs = expires_at.saturating_sub(now);
-    let duration_ledgers = (duration_secs / MIN_SECS_PER_LEDGER).min(u32::MAX as u64) as u32;
-    duration_ledgers
-        .saturating_add(CLAIM_TTL_BUFFER_LEDGERS)
-        .clamp(CLAIM_TTL_MIN_LEDGERS, CLAIM_TTL_MAX_LEDGERS)
+    math_compute_claim_ttl_ledgers(now, expires_at)
 }
 
 fn build_claim_sign_payload(env: &Env, claim_id: &BytesN<32>, recipient: &Address) -> Bytes {
@@ -251,6 +259,26 @@ fn decrease_escrowed_balance(env: &Env, token: &Address, amount: i128) {
     }
 }
 
+fn transfer_and_verify_solvency(
+    env: &Env,
+    token: &Address,
+    destination: &Address,
+    amount: i128,
+) -> Result<(), ClaimError> {
+    let contract_addr = env.current_contract_address();
+    let escrowed_after: i128 = env
+        .storage()
+        .persistent()
+        .get(&DataKey::EscrowedBalance(token.clone()))
+        .unwrap_or(0);
+    let token_client = token::Client::new(env, token);
+    token_client.transfer(&contract_addr, destination, &amount);
+    if !verify_post_transfer_solvency(token_client.balance(&contract_addr), escrowed_after) {
+        return Err(ClaimError::UnsupportedTokenBehavior);
+    }
+    Ok(())
+}
+
 fn write_terminal_deposit(env: &Env, key: &DataKey, deposit: &ClaimDeposit) {
     env.storage().persistent().set(key, deposit);
     env.storage()
@@ -301,12 +329,7 @@ fn refund_claim_inner(
     decrease_escrowed_balance(env, &deposit.token, deposit.amount);
     write_terminal_deposit(env, &key, &deposit);
 
-    let token_client = token::Client::new(env, &deposit.token);
-    token_client.transfer(
-        &env.current_contract_address(),
-        &destination,
-        &deposit.amount,
-    );
+    transfer_and_verify_solvency(env, &deposit.token, &destination, deposit.amount)?;
 
     env.events().publish(
         (symbol_short!("claim"), symbol_short!("refunded"), claim_id),
@@ -350,12 +373,7 @@ fn cancel_claim_inner(
     decrease_escrowed_balance(env, &deposit.token, deposit.amount);
     write_terminal_deposit(env, &key, &deposit);
 
-    let token_client = token::Client::new(env, &deposit.token);
-    token_client.transfer(
-        &env.current_contract_address(),
-        &destination,
-        &deposit.amount,
-    );
+    transfer_and_verify_solvency(env, &deposit.token, &destination, deposit.amount)?;
 
     env.events().publish(
         (symbol_short!("claim"), symbol_short!("cancelled"), claim_id),
@@ -394,28 +412,15 @@ fn refund_drop_inner(
         return Err(ClaimError::NotExpiredYet);
     }
 
-    let remaining_slots = drop
-        .max_claims
-        .checked_sub(drop.claimed_count)
-        .ok_or(ClaimError::Overflow)?;
-    if remaining_slots == 0 {
-        return Err(ClaimError::DropExhausted);
-    }
-    let refund_amount = drop
-        .amount_per_claim
-        .checked_mul(remaining_slots as i128)
-        .ok_or(ClaimError::Overflow)?;
+    let refund_amount =
+        compute_drop_refund_amount(drop.amount_per_claim, drop.max_claims, drop.claimed_count)
+            .map_err(map_math_err)?;
 
     drop.status = ClaimStatus::Refunded;
     decrease_escrowed_balance(env, &drop.token, refund_amount);
     write_terminal_drop(env, &key, &drop);
 
-    let token_client = token::Client::new(env, &drop.token);
-    token_client.transfer(
-        &env.current_contract_address(),
-        &destination,
-        &refund_amount,
-    );
+    transfer_and_verify_solvency(env, &drop.token, &destination, refund_amount)?;
 
     env.events().publish(
         (symbol_short!("drop"), symbol_short!("refunded"), drop_id),
@@ -455,28 +460,15 @@ fn cancel_drop_inner(
         return Err(ClaimError::NotCancellable);
     }
 
-    let remaining_slots = drop
-        .max_claims
-        .checked_sub(drop.claimed_count)
-        .ok_or(ClaimError::Overflow)?;
-    if remaining_slots == 0 {
-        return Err(ClaimError::DropExhausted);
-    }
-    let refund_amount = drop
-        .amount_per_claim
-        .checked_mul(remaining_slots as i128)
-        .ok_or(ClaimError::Overflow)?;
+    let refund_amount =
+        compute_drop_refund_amount(drop.amount_per_claim, drop.max_claims, drop.claimed_count)
+            .map_err(map_math_err)?;
 
     drop.status = ClaimStatus::Cancelled;
     decrease_escrowed_balance(env, &drop.token, refund_amount);
     write_terminal_drop(env, &key, &drop);
 
-    let token_client = token::Client::new(env, &drop.token);
-    token_client.transfer(
-        &env.current_contract_address(),
-        &destination,
-        &refund_amount,
-    );
+    transfer_and_verify_solvency(env, &drop.token, &destination, refund_amount)?;
 
     env.events().publish(
         (symbol_short!("drop"), symbol_short!("cancelled"), drop_id),
@@ -631,18 +623,11 @@ impl ClaimEscrowContract {
     /// Updates upgrade timelock delay monotonically (`current..=30d`); blocked while an upgrade is pending.
     pub fn set_upgrade_delay(env: Env, delay_secs: u64) -> Result<(), ClaimError> {
         let guardian = require_guardian(&env)?;
-        if Self::is_upgrades_locked(env.clone()) {
-            return Err(ClaimError::UpgradesLocked);
-        }
-        if env.storage().instance().has(&DataKey::PendingUpgrade) {
-            return Err(ClaimError::AlreadyExists);
-        }
+        let locked = Self::is_upgrades_locked(env.clone());
+        let has_pending = env.storage().instance().has(&DataKey::PendingUpgrade);
         let current_delay = Self::get_upgrade_delay(env.clone());
-        if !(MIN_UPGRADE_DELAY_SECS..=MAX_UPGRADE_DELAY_SECS).contains(&delay_secs)
-            || delay_secs < current_delay
-        {
-            return Err(ClaimError::InvalidUpgradeDelay);
-        }
+        validate_upgrade_delay(current_delay, delay_secs, locked, has_pending)
+            .map_err(map_math_err)?;
         env.storage()
             .instance()
             .set(&DataKey::UpgradeDelaySecs, &delay_secs);
@@ -714,12 +699,8 @@ impl ClaimEscrowContract {
             .get(&DataKey::PendingUpgrade)
             .ok_or(ClaimError::NoPendingUpgrade)?;
         let now = env.ledger().timestamp();
-        if now < pending.execute_after {
-            return Err(ClaimError::UpgradeTimelockActive);
-        }
-        if now > pending.expires_at {
-            return Err(ClaimError::UpgradeProposalExpired);
-        }
+        validate_upgrade_execution(now, pending.execute_after, pending.expires_at, false)
+            .map_err(map_math_err)?;
         env.storage().instance().remove(&DataKey::PendingUpgrade);
         extend_instance_ttl(&env);
 
@@ -832,15 +813,10 @@ impl ClaimEscrowContract {
         let token_client = token::Client::new(&env, &token);
         let total_balance = token_client.balance(&contract_addr);
         let escrowed = Self::get_escrowed_balance(env.clone(), token.clone());
-        let excess = total_balance
-            .checked_sub(escrowed)
-            .ok_or(ClaimError::InsufficientExcess)?;
-        if amount > excess {
-            return Err(ClaimError::InsufficientExcess);
-        }
+        validate_rescue_excess(total_balance, escrowed, amount).map_err(map_math_err)?;
 
         token_client.transfer(&contract_addr, &to, &amount);
-        if token_client.balance(&contract_addr) < escrowed {
+        if !verify_post_transfer_solvency(token_client.balance(&contract_addr), escrowed) {
             return Err(ClaimError::UnsupportedTokenBehavior);
         }
         if escrowed > 0 {
@@ -1048,8 +1024,7 @@ impl ClaimEscrowContract {
         decrease_escrowed_balance(&env, &deposit.token, deposit.amount);
         write_terminal_deposit(&env, &key, &deposit);
 
-        let token_client = token::Client::new(&env, &deposit.token);
-        token_client.transfer(&contract_addr, &recipient, &deposit.amount);
+        transfer_and_verify_solvency(&env, &deposit.token, &recipient, deposit.amount)?;
 
         env.events().publish(
             (symbol_short!("claim"), symbol_short!("claimed"), claim_id),
@@ -1230,10 +1205,20 @@ impl ClaimEscrowContract {
         increase_escrowed_balance(&env, &token, total_amount);
 
         let ttl_ledgers = compute_claim_ttl_ledgers(now, expires_at);
+        let max_exp_key = DataKey::DropMaxExpiry(drop_id.clone());
+        let max_expires_at = now.saturating_add(MAX_DROP_TOTAL_LIFETIME_SECS);
         env.storage().persistent().set(&key, &drop);
         env.storage()
             .persistent()
             .extend_ttl(&key, ttl_ledgers / 2, ttl_ledgers);
+        env.storage()
+            .persistent()
+            .set(&max_exp_key, &max_expires_at);
+        env.storage().persistent().extend_ttl(
+            &max_exp_key,
+            ESCROWED_BALANCE_TTL_THRESHOLD,
+            CLAIM_TTL_MAX_LEDGERS,
+        );
         extend_instance_ttl(&env);
 
         env.events().publish(
@@ -1324,8 +1309,7 @@ impl ClaimEscrowContract {
             extend_instance_ttl(&env);
         }
 
-        let token_client = token::Client::new(&env, &drop.token);
-        token_client.transfer(&contract_addr, &recipient, &drop.amount_per_claim);
+        transfer_and_verify_solvency(&env, &drop.token, &recipient, drop.amount_per_claim)?;
 
         env.events().publish(
             (symbol_short!("drop"), symbol_short!("claimed"), drop_id),
@@ -1385,17 +1369,32 @@ impl ClaimEscrowContract {
         drop.sender.require_auth();
 
         let now = env.ledger().timestamp();
-        if new_expires_at <= drop.expires_at || new_expires_at <= now {
-            return Err(ClaimError::InvalidExpiry);
-        }
-        if new_expires_at - now > MAX_CLAIM_DURATION_SECS {
-            return Err(ClaimError::DurationTooLong);
-        }
+        let max_exp_key = DataKey::DropMaxExpiry(drop_id.clone());
+        let max_expires_at: u64 =
+            env.storage()
+                .persistent()
+                .get(&max_exp_key)
+                .unwrap_or_else(|| {
+                    // Legacy pre-v3.2.0 drop fallback cap prevents indefinite extension
+                    drop.expires_at
+                        .saturating_add(15 * 86_400)
+                        .min(now.saturating_add(MAX_CLAIM_DURATION_SECS))
+                });
+        validate_expiry_extension(now, drop.expires_at, new_expires_at, Some(max_expires_at))
+            .map_err(map_math_err)?;
 
         drop.expires_at = new_expires_at;
         let ttl = compute_claim_ttl_ledgers(now, new_expires_at);
         env.storage().persistent().set(&key, &drop);
         env.storage().persistent().extend_ttl(&key, ttl, ttl);
+        env.storage()
+            .persistent()
+            .set(&max_exp_key, &max_expires_at);
+        env.storage().persistent().extend_ttl(
+            &max_exp_key,
+            ESCROWED_BALANCE_TTL_THRESHOLD,
+            CLAIM_TTL_MAX_LEDGERS,
+        );
         env.storage().persistent().extend_ttl(
             &DataKey::EscrowedBalance(drop.token),
             ESCROWED_BALANCE_TTL_THRESHOLD,
@@ -1449,6 +1448,7 @@ impl ClaimEscrowContract {
 #[cfg(test)]
 mod test {
     use super::*;
+    use astrowallet_claim_escrow_math::{MAX_UPGRADE_DELAY_SECS, MIN_UPGRADE_DELAY_SECS};
     use ed25519_dalek::{Signer, SigningKey};
     use soroban_sdk::{
         contract, contractimpl,
@@ -2107,8 +2107,9 @@ mod test {
         // Seed escrow token balance via mock auth on SAC only, then invoke claim without mocking
         let token = TokenClient::new(&env, &token_id);
         let sac = StellarAssetClient::new(&env, &token_id);
+        // Seed full escrowed balance (2 open claims x 250 = 500) so v3.2.0 solvency guard passes.
         env.mock_all_auths();
-        sac.mint(&escrow_id, &250);
+        sac.mint(&escrow_id, &500);
         // Drop mock_all_auths by clearing mocks via empty auths
         env.set_auths(&[]);
 
@@ -3214,5 +3215,116 @@ mod test {
         assert!(client.try_execute_upgrade().is_err());
         assert!(client.try_refund_expired_to(&claim_id, &dest).is_err());
         assert!(client.try_refund_expired_drop_to(&drop_id, &dest).is_err());
+    }
+
+    #[test]
+    fn test_v320_outbound_surcharge_blocked_on_claim_and_claim_drop() {
+        let env = Env::default();
+        env.mock_all_auths();
+        env.ledger().with_mut(|li| {
+            li.timestamp = 1_000;
+            li.max_entry_ttl = 3_110_400;
+        });
+        let guardian = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let recipient = Address::generate(&env);
+        let token_id = env.register(OutboundSurchargeToken, ());
+        let tok = OutboundSurchargeTokenClient::new(&env, &token_id);
+        tok.init(&sender, &1_000);
+
+        let escrow_id = env.register(ClaimEscrowContract, (Some(guardian),));
+        let client = ClaimEscrowContractClient::new(&env, &escrow_id);
+
+        let sk = SigningKey::from_bytes(&[0x42u8; 32]);
+        let pk = BytesN::from_array(&env, &sk.verifying_key().to_bytes());
+
+        // Deposit two claims (100 each => escrowed = 200) while surcharge is OFF.
+        let id1 = BytesN::from_array(&env, &[0xA1u8; 32]);
+        let id2 = BytesN::from_array(&env, &[0xA2u8; 32]);
+        client.create_claim(&id1, &sender, &token_id, &100, &pk, &50_000, &true);
+        client.create_claim(&id2, &sender, &token_id, &100, &pk, &50_000, &true);
+
+        // Turn ON outbound surcharge (debits 2x from contract on transfer!).
+        tok.set_surcharge_active(&true);
+        let msg = env.as_contract(&escrow_id, || {
+            build_claim_sign_payload(&env, &id1, &recipient)
+        });
+        let mut msg_vec = [0u8; 256];
+        let mlen = msg.len() as usize;
+        msg.copy_into_slice(&mut msg_vec[..mlen]);
+        let sig = BytesN::from_array(&env, &sk.sign(&msg_vec[..mlen]).to_bytes());
+
+        // Claim MUST revert with UnsupportedTokenBehavior to preserve other depositors' solvency!
+        let err = client
+            .try_claim(&id1, &recipient, &sig)
+            .unwrap_err()
+            .unwrap();
+        assert_eq!(err, ClaimError::UnsupportedTokenBehavior);
+
+        // Same check on claim_drop
+        tok.set_surcharge_active(&false);
+        let drop_id = BytesN::from_array(&env, &[0xA3u8; 32]);
+        client.create_drop(&drop_id, &sender, &token_id, &50, &2, &pk, &50_000, &true);
+        tok.set_surcharge_active(&true);
+        let dmsg = env.as_contract(&escrow_id, || {
+            build_claim_sign_payload(&env, &drop_id, &recipient)
+        });
+        let dlen = dmsg.len() as usize;
+        dmsg.copy_into_slice(&mut msg_vec[..dlen]);
+        let dsig = BytesN::from_array(&env, &sk.sign(&msg_vec[..dlen]).to_bytes());
+        let derr = client
+            .try_claim_drop(&drop_id, &recipient, &dsig)
+            .unwrap_err()
+            .unwrap();
+        assert_eq!(derr, ClaimError::UnsupportedTokenBehavior);
+    }
+
+    #[test]
+    fn test_v320_extend_drop_expiry_capped_at_45d_protects_receipt_ttl() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let t0 = 1_000_000u64;
+        env.ledger().with_mut(|li| {
+            li.timestamp = t0;
+            li.max_entry_ttl = 3_110_400;
+        });
+        let guardian = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let token_id = env
+            .register_stellar_asset_contract_v2(guardian.clone())
+            .address();
+        token::StellarAssetClient::new(&env, &token_id).mint(&sender, &1_000);
+        let escrow_id = env.register(ClaimEscrowContract, (Some(guardian),));
+        let client = ClaimEscrowContractClient::new(&env, &escrow_id);
+
+        let sk = SigningKey::from_bytes(&[0x55u8; 32]);
+        let pk = BytesN::from_array(&env, &sk.verifying_key().to_bytes());
+        let drop_id = BytesN::from_array(&env, &[0xB1u8; 32]);
+        client.create_drop(
+            &drop_id,
+            &sender,
+            &token_id,
+            &10,
+            &2,
+            &pk,
+            &(t0 + 25 * 86_400),
+            &true,
+        );
+
+        // Extending up to exactly t0 + 45d succeeds
+        env.ledger().with_mut(|li| {
+            li.timestamp = t0 + 20 * 86_400;
+        });
+        client.extend_drop_expiry(&drop_id, &(t0 + 45 * 86_400));
+
+        // Extending even 1 second past t0 + 45d MUST fail with DurationTooLong!
+        env.ledger().with_mut(|li| {
+            li.timestamp = t0 + 25 * 86_400;
+        });
+        let err = client
+            .try_extend_drop_expiry(&drop_id, &(t0 + 45 * 86_400 + 1))
+            .unwrap_err()
+            .unwrap();
+        assert_eq!(err, ClaimError::DurationTooLong);
     }
 }

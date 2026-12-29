@@ -185,9 +185,14 @@ checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 name = "astrowallet-claim-escrow"
 version = "0.1.0"
 dependencies = [
+ "astrowallet-claim-escrow-math",
  "ed25519-dalek",
  "soroban-sdk",
 ]
+
+[[package]]
+name = "astrowallet-claim-escrow-math"
+version = "0.1.0"
 
 [[package]]
 name = "autocfg"

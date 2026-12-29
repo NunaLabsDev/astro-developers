@@ -9,6 +9,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+astrowallet-claim-escrow-math = { path = "../claim-escrow-math" }
 soroban-sdk = "=28.0.0"
 
 [dev-dependencies]

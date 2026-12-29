@@ -1,0 +1,16 @@
+{
+  "network": "testnet",
+  "network_passphrase": "Test SDF Network ; September 2015",
+  "rpc_url": "https://soroban-testnet.stellar.org",
+  "contract_id": "CCTK4T4DT3DG7JJH55T75A5YLMVQWHX6KJ2322SE6A3RVVTZXC7F224W",
+  "wasm_hash": "4452fe53f2ceb40adf9d4d011988817e1c386bb2f49c512d7b850fa61613e087",
+  "wasm_size_bytes": 29266,
+  "upload_tx_hash": "de22def07ad67b4f0649ae59e00eb52a65f2ead88f6c2f6477e10f3d46c954bf",
+  "deploy_tx_hash": "f87c0812f81390970f64175c2e68f35157b2d58c954b478523eca52007063908",
+  "deployer_key_name": "pulseguard-testnet-deployer",
+  "guardian": "GADVP6V7ETNQJURQSFNTT3IRZ55Y4GAK3A2BQAGJH5NLWBVU2JVUMV6R",
+  "contract_version": "3.2.0",
+  "legacy_testnet_contract_id": "CBYPFD2NTNQC6YR47YDG26AUJAP53TFI5TICBM2RVB47XY6NMAG44HKU",
+  "formal_verification": "Kani (9 harnesses) + Z3 (4 unsat theorems)",
+  "mainnet_status": "ready for guardian deploy/upgrade"
+}
