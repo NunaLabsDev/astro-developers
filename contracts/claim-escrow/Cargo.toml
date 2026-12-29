@@ -10,11 +10,11 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 astrowallet-claim-escrow-math = { path = "../claim-escrow-math" }
-soroban-sdk = "=28.0.0"
+soroban-sdk = "=30.1.0"
 
 [dev-dependencies]
 ed25519-dalek = "=2.2.0"
-soroban-sdk = { version = "=28.0.0", features = ["testutils"] }
+soroban-sdk = { version = "=30.1.0", features = ["testutils"] }
 
 [profile.release]
 opt-level = "z"
